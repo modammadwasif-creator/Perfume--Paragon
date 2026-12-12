@@ -181,7 +181,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 
     renderer.setScissorTest(true);
     for(const s of slots){
-      if(s.wait&&!readyFlag)continue;
+      if(!readyFlag)continue;
       const r=s.el.getBoundingClientRect();
       if(r.bottom<0||r.top>H||r.right<0||r.left>W||r.width<24||r.height<24)continue;
       const px=r.width*(s.pad||0),py=r.height*(s.pad||0);
