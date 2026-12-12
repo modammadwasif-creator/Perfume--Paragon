@@ -4,6 +4,7 @@
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const store={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
+const local={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const params=new URLSearchParams(location.search);
 
 /* floating gold dust (2D canvas) */
@@ -59,34 +60,42 @@ function fitZig(svg){
 const zigSvg=cls=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('class',cls);s.setAttribute('aria-hidden','true');s.innerHTML='<path pathLength="1"/>';return s};
 
 /* welcome popup */
-function welcome(done){
+function welcome(known,done){
   const wl=document.createElement('div');wl.className='wl';
   wl.setAttribute('role','dialog');wl.setAttribute('aria-modal','true');wl.setAttribute('aria-labelledby','wl-h');
   wl.innerHTML=`<div class="wl-card"><div class="wl-logo">Paragon<small>PERFUMES</small></div>
   <h2 id="wl-h"><span class="ty"></span><span class="caret"></span><span class="wave" aria-hidden="true">👋</span></h2>
   <p class="wl-s">Welcome to Perfume Paragon.<br>Let us help you find a scent that is truly yours.</p>
-  <form class="wl-f"><label class="sr" for="wl-n">Your name</label><input id="wl-n" maxlength="24" placeholder="Your name (optional)" autocomplete="given-name"><button class="btn" type="submit">Enter the store</button></form>
-  <button class="wl-skip" type="button">Skip intro</button></div>`;
+  <form class="wl-f${known?' known':''}"><label class="sr" for="wl-n">Your name</label><input id="wl-n" maxlength="24" placeholder="Your name (optional)" autocomplete="given-name"><button class="btn" type="submit">Enter the store</button></form>
+  <button class="wl-skip" type="button">${known?'Not you? Change name':'Skip intro'}</button></div>`;
   document.body.append(wl);
   dust(wl,60);
-  const ty=$('.ty',wl),h2=$('h2',wl),input=$('input',wl),text='Hello, Hi buddy!';
+  const ty=$('.ty',wl),h2=$('h2',wl),input=$('input',wl),form=$('form',wl);
+  const text=known?`Welcome back, ${known}!`:'Hello, Hi buddy!';
+  if(known){input.value=known;h2.style.whiteSpace='normal';$('.wl-s',wl).innerHTML='Great to see you again.<br>Let us find your next scent.'}
+  let auto=0;
   if(reduce){ty.textContent=text;h2.classList.add('done')}
-  else{let i=0;setTimeout(function t(){ty.textContent=text.slice(0,++i);if(i<text.length)setTimeout(t,75);else h2.classList.add('done')},650)}
-  setTimeout(()=>input.focus({preventScroll:true}),2200);
+  else{let i=0;setTimeout(function t(){ty.textContent=text.slice(0,++i);if(i<text.length)setTimeout(t,75);else{h2.classList.add('done');if(known)auto=setTimeout(()=>form.requestSubmit(),3000)}},650)}
+  if(reduce&&known)auto=setTimeout(()=>form.requestSubmit(),3500);
+  if(!known)setTimeout(()=>input.focus({preventScroll:true}),2200);
   let gone=false;
-  const close=()=>{if(gone)return false;gone=true;store.set('pp-seen','1');wl.classList.add('out');setTimeout(()=>wl.remove(),800);return true};
+  const close=()=>{if(gone)return false;gone=true;clearTimeout(auto);wl.classList.add('out');setTimeout(()=>wl.remove(),800);return true};
   $('form',wl).addEventListener('submit',e=>{
     e.preventDefault();
-    const name=input.value.trim();if(name)store.set('pp-name',name);
+    const name=input.value.trim();local.set('pp-name',name);
     if(close())intro(()=>done(name));
   });
-  const skip=()=>{const name=input.value.trim();if(name)store.set('pp-name',name);if(close())done(name)};
-  $('.wl-skip',wl).addEventListener('click',skip);
+  const skip=()=>{const name=input.value.trim();if(!known&&name)local.set('pp-name',name);if(close())done(known||name)};
+  $('.wl-skip',wl).addEventListener('click',()=>{
+    if(!known){skip();return}
+    clearTimeout(auto);form.classList.remove('known');input.value='';h2.classList.add('done');ty.textContent='Hello, Hi buddy!';
+    $('.wl-s',wl).innerHTML='Welcome to Perfume Paragon.<br>What should we call you?';input.focus();$('.wl-skip',wl).remove();
+  });
   addEventListener('keydown',e=>{if(e.key==='Escape')skip()});
 }
 
 /* intro: bottle draws, letters, lines, counter, then curtain opens */
-function intro(cb){
+function intro(cb,fast){
   if(reduce){cb();return}
   const io=document.createElement('div');io.className='io';
   io.innerHTML=`<div class="cur t"></div><div class="cur b"></div><div class="io-c">
@@ -98,12 +107,12 @@ function intro(cb){
   <svg class="io-z" viewBox="0 0 260 20" aria-hidden="true"><path pathLength="1" d="M0 10 L20 2 L40 18 L60 2 L80 18 L100 2 L120 18 L140 2 L160 18 L180 2 L200 18 L220 2 L240 18 L260 2"/></svg>
   <div class="io-n"><b>0</b>%</div></div>`;
   document.body.append(io);
-  const num=$('.io-n b',io),t0=performance.now(),dur=2300;
+  const k=fast?.78:1,num=$('.io-n b',io),t0=performance.now(),dur=2300*k;
   (function tick(t){const p=Math.min(1,(t-t0)/dur);num.textContent=Math.round(p*100);if(p<1)requestAnimationFrame(tick)})(t0);
-  setTimeout(()=>io.classList.add('fade'),2350);
-  setTimeout(()=>io.classList.add('open'),2800);
-  setTimeout(cb,2950);
-  setTimeout(()=>io.remove(),3950);
+  setTimeout(()=>io.classList.add('fade'),2350*k);
+  setTimeout(()=>io.classList.add('open'),2800*k);
+  setTimeout(cb,2950*k);
+  setTimeout(()=>io.remove(),3950*k);
 }
 
 /* reveal everything once the site is open */
@@ -210,17 +219,18 @@ document.addEventListener('DOMContentLoaded',()=>{
     const u=new URL(a.href,location.href);
     if(!/^(https?|file):$/.test(u.protocol)||u.origin!==location.origin)return;
     if(u.pathname===location.pathname&&(u.hash||u.search===location.search))return;
-    e.preventDefault();body.classList.add('leave');setTimeout(()=>{location.href=a.href},280);
+    e.preventDefault();store.set('pp-nav','1');body.classList.add('leave');setTimeout(()=>{location.href=a.href},280);
   });
   addEventListener('pageshow',e=>{if(e.persisted)body.classList.remove('leave')});
 
-  /* start */
-  const name=store.get('pp-name')||'';
-  if(!store.get('pp-seen')||params.has('welcome')){
-    body.classList.add('lock');
-    welcome(ready);
-  }else{
-    requestAnimationFrame(()=>requestAnimationFrame(()=>ready(name)));
-  }
+  /* start: every load plays the intro. Fresh visits get the welcome popup first (with the saved name),
+     pages opened from the header links and back/forward skip the popup but keep the intro. */
+  const saved=local.get('pp-name')||'';
+  const navType=(performance.getEntriesByType&&performance.getEntriesByType('navigation')[0]||{}).type;
+  const internal=(store.get('pp-nav')==='1'||navType==='back_forward')&&!params.has('welcome');
+  store.set('pp-nav','');
+  body.classList.add('lock');
+  if(internal)intro(()=>ready(saved),true);
+  else welcome(saved,ready);
 });
 })();
