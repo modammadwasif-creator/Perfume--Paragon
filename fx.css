@@ -197,3 +197,5 @@ body.leave{opacity:0;transition:opacity .28s}
   body.menu-open header.site{z-index:65}
   body.menu-open .nav a{color:var(--ink)}
 }
+
+.wl-f.known input{display:none}
