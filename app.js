@@ -2,7 +2,7 @@
    Edit PRODUCTS below to change names, prices and notes. */
 const CURRENCY = 'Rs.';
 const FREE_OVER = 15000;
-const CONTACT_EMAIL = 'hello@perfumeparagon.com';
+const CONTACT_EMAIL = 'mw159214@gmail.com'; // change this to the store's real email
 
 const PRODUCTS = [
   {id:'paragon-royale',name:'Paragon Royale Extrait',cat:['luxury','unisex'],tags:['bestseller'],price:24500,size:'50 ml',color:'#7a1f2b',
@@ -185,7 +185,11 @@ function product(){
 
 /* page: contact */
 function contact(){
-  if(params.get('subject')==='order')$('#msg').value='Order reference (if any): \n\nItems and quantity: ';
+  if(params.get('subject')==='order'){
+    const lines=cart.map(l=>{const p=find(l.id);return p?`- ${p.name} (${p.size}) x ${l.q} = ${money(p.price*l.q)}`:''}).filter(Boolean);
+    const total=cart.reduce((a,l)=>a+(find(l.id)?find(l.id).price*l.q:0),0);
+    $('#msg').value=lines.length?`I would like to order:\n${lines.join('\n')}\n\nTotal: ${money(total)}\n\nDelivery address:\n`:'Order reference (if any): \n\nItems and quantity: ';
+  }
   $('#cf').addEventListener('submit',e=>{
     e.preventDefault();
     const f=new FormData(e.target);
